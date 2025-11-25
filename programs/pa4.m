@@ -1,18 +1,18 @@
 % pa3.m
 %authors: luiza and pranhav
-% this is the main function for pa3, calls the helper functions
+% this is the main function for pa4, calls the helper functions
 % it reads data for rigid bodies and a mesh, calculates the pointer tip position for various samples, and finds the closest point on the mesh to that tip
-function pa3(type, dataset)
+function pa4(type, dataset)
 
     thisDir = fileparts(mfilename('fullpath'));
     parent1 = fileparts((thisDir));
     addpath(genpath(parent1));  
 %% 1. SETUP - Define input file names
 
-body_A_file = 'Problem3-BodyA.txt';
-body_B_file = 'Problem3-BodyB.txt';
-mesh_file = 'Problem3Mesh.sur';
-sample_file = sprintf('PA3-%s-%s-SampleReadingsTest.txt', dataset,type);
+body_A_file = 'Problem4-BodyA.txt';
+body_B_file = 'Problem4-BodyB.txt';
+mesh_file = 'Problem4MeshFile.sur';
+sample_file = sprintf('PA4-%s-%s-SampleReadingsTest.txt', dataset,type);
 
 %% 2. READ INPUT FILES
 [A_markers, A_tip] = read_body(body_A_file);
@@ -65,8 +65,32 @@ for k = 1:N_samps
     c_k_array(k, :) = c_k';
     differences(k) = dist;
 end
+
+max_iterations = 25;
+s_k_array = (d_k_array);
+tol = 1e-7;
+prev_error = inf;
+for i = 1:max_iterations
+    new_error = mean(differences);
+    err = abs(new_error - prev_error);
+    if (err < tol )
+        break;
+    end
+
+    [R_reg_new,t_reg_new] = find_transformation(d_k_array, c_k_array);
+    F_reg_new = [R_reg_new,t_reg_new; 0,0,0,1];
+    for j = 1:size(d_k_array,1)
+        vec = (F_reg_new * [d_k_array(j,:),1]')';
+        s_k_array(j,:) = vec(1:3)/vec(4);
+        [c_k, dist] = closest_point_on_mesh(s_k_array(j,:)', vertices, triangles);
+        c_k_array(j, :) = c_k';
+        differences(j) = dist;
+    end
+    prev_error = new_error;
+
+end
 % write output file
-output_file = sprintf('PA3-%s-%s-Output.txt', dataset,type);
+output_file = sprintf('PA4-%s-%s-Output.txt', dataset,type);
     current_file_path = fileparts(mfilename('fullpath'));
     
     output_dir = fullfile(current_file_path, '..', 'output');
@@ -77,6 +101,6 @@ output_file = sprintf('PA3-%s-%s-Output.txt', dataset,type);
     else
         fprintf('Directory already exists: %s\n', output_dir);
     end
-write_output(output_file, d_k_array, c_k_array, differences);
+write_output(output_file, s_k_array, c_k_array, differences);
 
 end
