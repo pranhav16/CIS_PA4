@@ -5,7 +5,7 @@
 currentDir = fileparts(mfilename('fullpath'));
 addpath(genpath(fullfile(currentDir, '..')));
 
-fprintf('--- Validation Script for PA3 ---\n\n');
+fprintf('--- Validation Script for PA4 ---\n\n');
 
 %% 1. Validation of find_transformation.m
 % Test: Create a known transformation (R, t), apply it to a set of
@@ -107,5 +107,64 @@ p2_mesh_expected = [101; 0; 1];
 fprintf('  Case 2 (Point on T2):  Query = [101; 0; 1]\n');
 fprintf('    Expected: [%.1f; %.1f; %.1f], Got: [%.1f; %.1f; %.1f] (Dist: %.2f)\n', ...
     p2_mesh_expected, c2_mesh, dist2_mesh);
+
+%% 4. SYSTEM TEST: Synthetic ICP Loop
+% test if the full algorithm can align a displaced cloud back to a mesh
+fprintf('--- Testing Full ICP Logic (Synthetic Data) ---\n');
+
+% define a simple planar mesh (Square made of 2 triangles on Z=0)
+v_sys = [0 0 0; 10 0 0; 0 10 0; 10 10 0];
+tri_sys = [1 2 3 -1 -1 -1; 2 4 3 -1 -1 -1];
+
+% generate sample points on the mesh (ground truth)
+num_samples = 20;
+d_k_true = [rand(num_samples,1)*10, rand(num_samples,1)*10, zeros(num_samples,1)];
+
+% apply a known "Misalignment" (Transformation F_reg_true)
+% want to see if ICP can find the inverse
+theta_sys = 0.1; % Small rotation
+R_sys = [cos(theta_sys) -sin(theta_sys) 0; sin(theta_sys) cos(theta_sys) 0; 0 0 1];
+t_sys = [2; 3; 5]; % Translation
+d_k_measured = (R_sys * d_k_true' + t_sys)'; % These are the "Sample Readings"
+
+% run ICP Loop
+s_k = d_k_measured; % Start with misaligned points
+tol = 1e-4;
+max_iter = 30;
+prev_err = inf;
+
+fprintf('  Running ICP on %d synthetic points...\n', num_samples);
+for k = 1:max_iter
+    % Find matches
+    c_k = zeros(num_samples, 3);
+    for i = 1:num_samples
+        c_k(i,:) = closest_point_on_mesh(s_k(i,:)', v_sys, tri_sys)';
+    end
+    
+    % Check error
+    err = mean(sqrt(sum((s_k - c_k).^2, 2)));
+    if abs(prev_err - err) < tol, break; end
+    prev_err = err;
+    
+    % Register d_k_measured to c_k
+    [R_new, t_new] = find_transformation(d_k_measured, c_k);
+    F_new = [R_new, t_new; 0 0 0 1];
+    
+    % Apply
+    for i = 1:num_samples
+        vec = F_new * [d_k_measured(i,:) 1]';
+        s_k(i,:) = vec(1:3)';
+    end
+end
+
+% Verify
+fprintf('  ICP converged in %d iterations.\n', k);
+fprintf('  Final RMS Error: %.4f mm (Should be near 0)\n', err);
+
+if err < 0.1
+    fprintf('  PASS: ICP successfully recovered the surface alignment.\n');
+else
+    fprintf('  FAIL: ICP did not converge correctly.\n');
+end
 
 fprintf('\nValidation complete.\n');

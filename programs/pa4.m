@@ -1,7 +1,7 @@
-% pa3.m
+% pa4.m
 %authors: luiza and pranhav
 % this is the main function for pa4, calls the helper functions
-% it reads data for rigid bodies and a mesh, calculates the pointer tip position for various samples, and finds the closest point on the mesh to that tip
+% it implements the ICP algorithm to register sample points from a tracked pointer to a 3D surface meshp
 function pa4(type, dataset)
 
     thisDir = fileparts(mfilename('fullpath'));

@@ -1,3 +1,6 @@
+% write_output.m
+% author: pranhav
+% this function writes the output file
 function write_output(filename, d_array, c_array, diff_array)
     thisDir = fileparts(mfilename('fullpath'));
     % Two levels up
